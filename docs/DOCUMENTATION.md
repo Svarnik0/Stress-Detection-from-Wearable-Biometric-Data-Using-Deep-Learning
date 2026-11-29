@@ -150,7 +150,8 @@ For engineered features, BVP is band-passed at 0.7–4.5 Hz to isolate the cardi
 
 ### 3.3 Label cleaning and normalization
 - Irrelevant states are removed and labels are binarized (see §2.1).
-- **Min–max normalization per subject and per channel** to the range [0, 1], to reduce between-subject differences in scale.
+- **Min–max normalization per subject and per channel** to the range [0, 1], to reduce between-subject differences in scale. This is used for the LOSO experiments.
+- The **cross-dataset pipeline** (final models in `Utility/Train/` and their evaluation) skips the per-subject min–max step and instead uses **z-score normalization with the WESAD training mean and standard deviation**, saved to `.pkl` files and reused unchanged on Stress-Predict (§8).
 
 ### 3.4 Segmentation (multi-level windowing)
 1. **Main windows:** non-overlapping **60 s** windows (3,840 samples per channel at 64 Hz). Each window gets the **majority-vote** label of its samples.
@@ -175,7 +176,7 @@ For each sub-window a Fast Fourier Transform is computed and the magnitude spect
 The FFT features are computed on the fly by each training, tuning and demo script when it loads the data; they aren't saved to disk.
 
 ### 4.2 Engineered (hand-crafted) features
-Computed from each 60 s window:
+The feature set:
 
 | Modality | Features |
 |---|---|
@@ -186,7 +187,23 @@ Computed from each 60 s window:
 
 The counts above add up to 36 because they include one constant placeholder feature (always 0) used as a reference, so each window has **35 informative engineered features**.
 
-Computed by `Utility/FFT_Processing.py` and saved per subject as `WESAD/Features_FFT_Normalized/S{id}_fft_feat.npz` (arrays `X_feat`, `y`, `feature_names`). The placeholder feature `EDA_phasic_dummy` is dropped when the Fusion scripts load the file. `Utility/FFT_Processing51.py` is an experimental variant that saves combined features to `WESAD/Features_FFT51/`.
+### 4.3 How `Features_FFT_Normalized` is created
+
+`Utility/FFT_Processing.py` builds the engineered-feature files for every WESAD subject:
+
+1. **Load** `S{id}.pkl` and take the wrist signals BVP, EDA, TEMP and ACC (x, y, z).
+2. **Filter** each signal at its native rate with the Butterworth filters of §3.2 (BVP 0.5–8 Hz, EDA 0.05–1 Hz, TEMP 0.01–0.5 Hz, ACC low-pass 10 Hz).
+3. **Resample** EDA, TEMP and ACC to the length of BVP, so every signal is at 64 Hz.
+4. **Align labels:** the 700 Hz labels are joined on time and forward-filled; labels 0 and 4–7 are removed and the rest are binarized (stress = 1, baseline/amusement = 0).
+5. **Normalize:** min–max normalization per subject and per signal over the whole recording, to [0, 1].
+6. **Window:** split into non-overlapping 60 s windows (an incomplete last window is dropped); each window gets its majority-vote label.
+7. **Sub-window:** for each signal's sub-window length (7 s, used once per ACC axis; 30 s for BVP; 30 s for EDA; 35 s for TEMP), slide over the window with a 0.25 s step. For **every** sub-window, the full set of 36 features is computed from all signals (HRV from BVP, the ACC, TEMP and EDA features).
+8. **Average** the feature vectors of all sub-windows, giving one 36-value vector per 60 s window.
+9. **Save** `WESAD/Features_FFT_Normalized/S{id}_fft_feat.npz` with the arrays `X_feat` (windows × 36), `y` (window labels) and `feature_names`.
+
+The placeholder feature `EDA_phasic_dummy` is dropped when the Fusion scripts load the file, leaving 35 features.
+
+**`Features_FFT` (for the cross-dataset Fusion model).** `python FFT_Processing.py --no-normalize` runs the same steps **without step 5** and saves to `WESAD/Features_FFT/`. `Utility/Train/Train_Fusion.py` uses these files because the cross-dataset pipeline normalizes with z-scores computed from the WESAD training data instead (see §3.3 and §8).
 
 For Stress-Predict, the same features are computed by `Utility/Extraction_Cross_Dataset.py` and saved as `Labeled_npz/Features_Engineered/S{id}_eng_feat.npz`.
 
@@ -305,8 +322,8 @@ All scripts use **relative paths**, so run each one from the folder it is in (`c
 
 | Step | Run from | Command | Main outputs |
 |---|---|---|---|
-| 0. Download datasets | project root | `python download_datasets.py` | `wesad-…/versions/1/WESAD/`, `Stress-Predict-Dataset-main/` |
-| 1. Engineered features (WESAD) | `Utility/` | `python FFT_Processing.py` | `WESAD/Features_FFT_Normalized/S{id}_fft_feat.npz` |
+| 0. Set up | project root | create a virtual environment, `pip install -r requirements.txt`, then `python download_datasets.py` | `wesad-…/versions/1/WESAD/`, `Stress-Predict-Dataset-main/` |
+| 1. Engineered features (WESAD) | `Utility/` | `python FFT_Processing.py`<br>`python FFT_Processing.py --no-normalize` | `WESAD/Features_FFT_Normalized/S{id}_fft_feat.npz` (LOSO)<br>`WESAD/Features_FFT/S{id}_fft_feat.npz` (cross-dataset Fusion) |
 | 2. LOSO training & evaluation | project root | `python FFT_CNN.py`<br>`python FFT_Transformer.py`<br>`python FFT_Fusion.py` | per-fold models in `models/E4/`, `transformer_models/E4/`, `models_hybrid/HybridCNN/`; metrics and plots |
 | 3. Hyperparameter tuning *(optional)* | `Utility/Finetunning/` | `python Finetune_CNN.py`<br>`python Finetune_transformer.py`<br>`python Finetune_Fusion.py` | best hyperparameters (printed) |
 | 4. Ablation study *(optional)* | `Utility/` | `python Ablation.py` | `models/ablation/{NO_X}_s{id}.h5`, metrics |
@@ -316,7 +333,7 @@ All scripts use **relative paths**, so run each one from the folder it is in (`c
 | 8. Final models on all of WESAD | `Utility/Train/` | `python Train_CNN.py`<br>`python Train_Transformer.py`<br>`python Train_Fusion.py` | `models/wesad_binary_all_subjects.h5` + `models/CNN_fft_stats.pkl`<br>`transformer_models/wesad_binary_allsubjects.h5` + `transformer_fft_stats.pkl`<br>`models_hybrid/fusion_all_subjects.h5` + `wesad_fft_stats.pkl`, `wesad_feat_stats.pkl` |
 | 9. Cross-dataset evaluation | `Utility/Cross Dataset Evaluation/` | `python Cross_Dataset_CNN.py`<br>`python Cross_Dataset_Transformer.py`<br>`python Cross_Dataset_Fusion.py` | metrics, confusion matrices |
 
-**Dependencies between steps:** steps 2–5 need step 1; the demos (step 5) need the per-fold models from step 2; step 9 needs steps 6, 7 and 8.
+**Dependencies between steps:** steps 2–5 need `Features_FFT_Normalized/` from step 1; the demos (step 5) need the per-fold models from step 2; `Train_Fusion.py` in step 8 needs `Features_FFT/` from step 1; step 9 needs steps 6, 7 and 8.
 
 **Model folders:** the `Train_*` scripts save their normalization statistics (`.pkl`) into `models/`, `transformer_models/` and `models_hybrid/`. These folders are created by step 2; if you run step 8 first, create them yourself:
 
@@ -332,7 +349,7 @@ This is a harder test than cross-subject: the sensors' context, recording protoc
 
 1. **Labeling** (`Utility/Labeling.py`): labels from `Improved_All_Combined_hr_rsp_binary.csv` are matched to each participant and **resampled to the length of each modality** (TEMP, ACC, EDA, BVP), so all channels are aligned in time. The result is saved as `Labeled_npz/S{id}_labeled.npz`.
 2. **Same preprocessing** as for WESAD (resampling, windowing, FFT and engineered features); engineered features come from `Utility/Extraction_Cross_Dataset.py`.
-3. **Normalization with the training statistics:** the evaluation data is standardized with the mean and standard deviation of the WESAD training set (saved as `.pkl` files), so no information from the test distribution leaks into the model.
+3. **Normalization with the training statistics:** no per-subject min–max normalization is applied in this pipeline. The FFT and engineered features are z-score normalized; the evaluation data is standardized with the mean and standard deviation of the WESAD training set (saved as `.pkl` files), so no information from the test distribution leaks into the model.
 4. **Final models** trained on all WESAD subjects (`Utility/Train/`) are applied **without fine-tuning** by the scripts in `Utility/Cross Dataset Evaluation/`.
 
 ---
