@@ -91,7 +91,6 @@ The scripts use relative paths, so **run each script from the folder it is in**.
 # 1. Engineered features for WESAD
 cd Utility
 python FFT_Processing.py                  # min–max normalized → Features_FFT_Normalized/ (LOSO)
-python FFT_Processing.py --no-normalize   # unnormalized → Features_FFT/ (cross-dataset Fusion)
 cd ..
 
 # 2. Training & Leave-One-Subject-Out evaluation
