@@ -184,6 +184,8 @@ Computed from each 60 s window:
 | **TEMP** — 6 | mean, standard deviation, min, max, range, linear-regression slope |
 | **EDA** — 13 | basic statistics, tonic and phasic component features, SCR count, mean SCR amplitude, area under the phasic curve |
 
+The counts above add up to 36 because they include one constant placeholder feature (always 0) used as a reference, so each window has **35 informative engineered features**.
+
 Saved per subject as `WESAD/Features_Engineered/S{id}_eng_feat.npz`.
 
 For every window *i* the triple `(Xᵢ, fᵢ, yᵢ)` — FFT features, engineered features, label — is kept strictly aligned.
