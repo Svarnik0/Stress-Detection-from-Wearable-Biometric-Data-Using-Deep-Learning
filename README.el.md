@@ -1,0 +1,145 @@
+# Ανίχνευση Στρες από Βιομετρικά Δεδομένα Wearables με Deep Learning
+
+[English](README.md) | **Ελληνικά**
+
+Pipeline βαθιάς μάθησης για την ανίχνευση **στρες** (stress έναντι non-stress) από σήματα φορητού αισθητήρα καρπού — επιταχυνσιόμετρο (ACC), παλμό όγκου αίματος (BVP), ηλεκτροδερμική δραστηριότητα (EDA) και θερμοκρασία δέρματος (TEMP) — με φυσιολογική ερμηνεία κάθε πρόβλεψης και ενδείξεις που σχετίζονται με την κόπωση και την ψυχική ευεξία.
+
+Το project συγκρίνει τρεις αρχιτεκτονικές — ένα **Baseline CNN**, έναν **Transformer** και ένα **Multimodal Fusion CNN** — σε δύο αυστηρά πρωτόκολλα αξιολόγησης: **cross-subject** (Leave-One-Subject-Out στο WESAD) και **cross-dataset** (εκπαίδευση στο WESAD, αξιολόγηση στο Stress-Predict). Περιλαμβάνει επίσης ablation study ανά αισθητήρα και ένα απλό demo με ερμηνευσιμότητα (SHAP) και ανάκτηση παρόμοιων παραδειγμάτων (RAG).
+
+> Το αποθετήριο συνοδεύει την πτυχιακή εργασία *«Ανάλυση Βιομετρικών από Wearables για Ανίχνευση Stress, Κόπωσης & Δεικτών Ψυχικής Υγείας με Deep Learning»* (Τμήμα Πληροφορικής, Πανεπιστήμιο Δυτικής Μακεδονίας, 2026).
+
+Για όλες τις τεχνικές λεπτομέρειες δείτε την **[τεκμηρίωση](docs/DOCUMENTATION.md)** (στα αγγλικά).
+
+---
+
+## Κύρια σημεία
+
+- **Φασματική + φυσιολογική αναπαράσταση**: χαρακτηριστικά FFT από επικαλυπτόμενα υποπαράθυρα σε συνδυασμό με engineered χαρακτηριστικά (HRV, tonic/phasic EDA, στατιστικά θερμοκρασίας και κίνησης).
+- **Τρεις οικογένειες μοντέλων**: 2D-CNN σε φάσματα FFT, Transformer encoder σε φασματικές ακολουθίες και Fusion CNN διπλής εισόδου (κλάδος FFT + κλάδος engineered χαρακτηριστικών).
+- **Αυστηρή αξιολόγηση**: Leave-One-Subject-Out cross-validation, cross-dataset μεταφορά και 10 συμπληρωματικές μετρικές (Accuracy, Precision, Recall, Specificity, F1, ROC-AUC, PR-AUC, MCC, Balanced Accuracy, Cross-Entropy).
+- **Βελτιστοποίηση υπερπαραμέτρων** με Optuna (Bayesian optimization).
+- **Ερμηνευσιμότητα**: confusion matrices, καμπύλες ROC/PR, permutation feature importance, Integrated Gradients, saliency maps, SHAP.
+- **Demo / RAG interface** που προσομοιώνει πρόβλεψη σχεδόν πραγματικού χρόνου ανά παράθυρο και εξηγεί κάθε απόφαση.
+
+## Αποτελέσματα
+
+### Cross-subject (LOSO στο WESAD, 15 υποκείμενα, μέσος όρος ± τυπική απόκλιση)
+
+| Μοντέλο | Accuracy | F1 | ROC-AUC | PR-AUC | MCC | Balanced Acc. |
+|---|---|---|---|---|---|---|
+| Baseline CNN | 0.856 ± 0.079 | 0.856 ± 0.078 | 0.930 ± 0.083 | 0.853 ± 0.123 | 0.663 ± 0.186 | 0.817 ± 0.109 |
+| Transformer | 0.890 ± 0.125 | 0.888 ± 0.130 | 0.913 ± 0.165 | 0.838 ± 0.219 | 0.726 ± 0.350 | 0.868 ± 0.184 |
+| **Fusion CNN** | **0.941 ± 0.055** | **0.941 ± 0.055** | **0.983 ± 0.026** | **0.964 ± 0.059** | **0.866 ± 0.124** | **0.927 ± 0.071** |
+
+### Cross-dataset (εκπαίδευση στο WESAD → αξιολόγηση στο Stress-Predict)
+
+| Μοντέλο | Accuracy | Balanced Acc. | ROC-AUC | PR-AUC | MCC |
+|---|---|---|---|---|---|
+| Transformer | 0.577 | 0.595 | 0.603 | 0.401 | 0.178 |
+| Fusion CNN | 0.640 | 0.610 | 0.656 | 0.474 | 0.208 |
+| **CNN** (focal loss, FFT normalization) | **0.693** | 0.609 | **0.704** | **0.501** | **0.245** |
+
+**Βασικά ευρήματα**
+- Η συγχώνευση φασματικών και engineered χαρακτηριστικών δίνει την καλύτερη και πιο σταθερή απόδοση cross-subject — κανένα υποκείμενο δεν «καταρρέει».
+- Η γενίκευση μεταξύ datasets είναι πολύ δυσκολότερη από τη γενίκευση μεταξύ ατόμων: όλα τα μοντέλα πέφτουν σε accuracy ~0.58–0.69, με τα φασματικά (FFT) χαρακτηριστικά να μεταφέρονται καλύτερα.
+- Στο ablation study, η αφαίρεση του **EDA** προκαλεί τη μεγαλύτερη πτώση (accuracy 0.71, balanced accuracy 0.51), επιβεβαιώνοντας ότι είναι ο βασικός βιοδείκτης στρες.
+
+## Datasets
+
+| Dataset | Υποκείμενα | Συσκευή | Πηγή |
+|---|---|---|---|
+| [WESAD](https://ubi29.informatik.uni-siegen.de/usi/data_wesad.html) | 15 (S2–S17, χωρίς S1/S12) | Empatica E4 (καρπός) + RespiBAN (στήθος) | Kaggle: `orvile/wesad-wearable-stress-affect-detection-dataset` |
+| [Stress-Predict](https://github.com/italha-d/Stress-Predict-Dataset) | 35 (S01–S35) | Empatica E4 (καρπός) | GitHub: `italha-d/Stress-Predict-Dataset` |
+
+Χρησιμοποιούνται μόνο τα σήματα **καρπού (Empatica E4)**, ώστε τα δύο datasets να έχουν τις ίδιες τροπικότητες. Οι ετικέτες είναι δυαδικές: **stress = 1**, **baseline + amusement = 0**.
+
+Τα datasets **δεν περιλαμβάνονται** στο αποθετήριο. Κατεβάστε τα με:
+
+```bash
+python download_datasets.py
+```
+
+Δημιουργούνται, στον φάκελο του project:
+
+```
+wesad-wearable-stress-affect-detection-dataset/versions/1/WESAD/
+Stress-Predict-Dataset-main/
+```
+
+## Εγκατάσταση
+
+Απαιτείται **Python 3.9+** (TensorFlow 2.x). Συνιστάται GPU, αλλά δεν είναι απαραίτητη.
+
+```bash
+git clone https://github.com/Svarnik0/Stress-Detection-from-Wearable-Biometric-Data-Using-Deep-Learning.git
+cd Stress-Detection-from-Wearable-Biometric-Data-Using-Deep-Learning
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+python download_datasets.py
+```
+
+Κύριες βιβλιοθήκες: TensorFlow/Keras, NumPy, SciPy, pandas, scikit-learn, NeuroKit2, Optuna, SHAP, Matplotlib, Seaborn, kagglehub.
+
+## Χρήση
+
+Το pipeline εκτελείται σε στάδια. Η πλήρης σειρά και τα αρχεία που παράγει κάθε βήμα περιγράφονται στο [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md#7-running-the-pipeline).
+
+1. **Εξαγωγή χαρακτηριστικών** — φάσματα FFT και engineered χαρακτηριστικά ανά υποκείμενο, αποθηκευμένα ως αρχεία `.npz` μέσα στον φάκελο του WESAD (`Features_FFT_Normalized/`, `Features_Engineered/`).
+2. **Εκπαίδευση & αξιολόγηση LOSO**
+   ```bash
+   python FFT_CNN.py           # Baseline CNN
+   python FFT_Transformer.py   # Transformer
+   python FFT_Fusion.py        # Multimodal Fusion CNN
+   ```
+   Κάθε script εκπαιδεύει ένα μοντέλο ανά υποκείμενο αξιολόγησης, αποθηκεύει τα μοντέλα, εμφανίζει τις μετρικές ανά fold και τον μέσο όρο και δημιουργεί τα διαγράμματα.
+3. **Demo / RAG interface** — φορτώνει ένα εκπαιδευμένο μοντέλο και επεξεργάζεται διαδοχικά τα παράθυρα ενός υποκειμένου, εμφανίζοντας την πρόβλεψη, την πιθανότητα στρες, τη συμβολή κάθε σήματος, τις κυρίαρχες συχνότητες, μια φυσιολογική ερμηνεία και τις ετικέτες των πιο παρόμοιων παραθύρων εκπαίδευσης.
+4. **Βοηθητικά scripts** — βελτιστοποίηση υπερπαραμέτρων (Optuna), ablation study, labeling και εξαγωγή χαρακτηριστικών για το Stress-Predict, εκπαίδευση τελικών μοντέλων σε όλο το WESAD και cross-dataset αξιολόγηση.
+
+> Τα εκπαιδευμένα μοντέλα (`.h5`) δεν περιλαμβάνονται στο αποθετήριο. Δημιουργούνται όταν εκτελεστούν τα scripts εκπαίδευσης.
+
+## Δομή του project
+
+```
+.
+├── FFT_CNN.py                  # Baseline CNN — εκπαίδευση, αξιολόγηση LOSO, διαγράμματα
+├── FFT_Transformer.py          # Transformer — εκπαίδευση, αξιολόγηση LOSO, διαγράμματα
+├── FFT_Fusion.py               # Fusion CNN (FFT + engineered χαρακτηριστικά)
+├── download_datasets.py        # Κατέβασμα WESAD και Stress-Predict
+├── requirements.txt
+├── docs/
+│   └── DOCUMENTATION.md        # Πλήρης τεχνική τεκμηρίωση
+│
+│   # Δημιουργούνται κατά την εκτέλεση (δεν περιλαμβάνονται):
+├── wesad-wearable-stress-affect-detection-dataset/versions/1/WESAD/
+│   ├── Features_FFT_Normalized/    # S{id}_fft_feat.npz
+│   └── Features_Engineered/        # S{id}_eng_feat.npz
+├── Stress-Predict-Dataset-main/
+├── Labeled_npz/                # Παράθυρα Stress-Predict με ετικέτες (S{id}_labeled.npz)
+├── models/                     # Μοντέλα Baseline CNN (ανά fold, ablation, τελικά)
+├── models_hybrid/              # Μοντέλα Fusion CNN + στατιστικά κανονικοποίησης
+└── transformer_models/         # Μοντέλα Transformer + στατιστικά κανονικοποίησης
+```
+
+## Περιορισμοί
+
+- Το WESAD είναι **εργαστηριακό** dataset με προκλημένο στρες (TSST)· το στρες της καθημερινότητας μπορεί να διαφέρει.
+- Μικρός και δημογραφικά περιορισμένος πληθυσμός (15 υποκείμενα).
+- Οι δυαδικές ετικέτες απλοποιούν το στρες, που είναι συνεχές φαινόμενο· οι φυσιολογικές αποκρίσεις (ιδίως το EDA) καθυστερούν σε σχέση με τις ετικέτες.
+- Η αξιολόγηση έγινε **offline**· σε πραγματικό χρόνο θα υπήρχαν motion artifacts και απώλειες σήματος.
+- **Δεν αποτελεί ιατρική συσκευή.** Τα αποτελέσματα προορίζονται μόνο για ερευνητική χρήση.
+
+## Αναφορά
+
+Αν χρησιμοποιήσετε τον κώδικα, παρακαλούμε αναφέρετε την πτυχιακή εργασία και τα αρχικά datasets:
+
+- P. Schmidt, A. Reiss, R. Duerichen, C. Marberger, K. Van Laerhoven. *Introducing WESAD, a Multimodal Dataset for Wearable Stress and Affect Detection.* ICMI 2018.
+- T. Iqbal et al. *Stress Monitoring Using Wearable Sensors: A Pilot Study and Stress-Predict Dataset.* Sensors 22(21):8135, 2022. https://doi.org/10.3390/s22218135
+- T. Iqbal et al. *Photoplethysmography-Based Respiratory Rate Estimation Algorithm for Health Monitoring Applications.* J. Med. Biol. Eng. 42(2):242–252, 2022. https://doi.org/10.1007/s40846-022-00700-z
+
+Τα datasets διέπονται από τις δικές τους άδειες και όρους χρήσης (WESAD: ακαδημαϊκή, μη εμπορική χρήση).
+
+## Συγγραφέας
+
+**Νικόλαος Σβάρνας** — Τμήμα Πληροφορικής, Πανεπιστήμιο Δυτικής Μακεδονίας, Καστοριά
+Επιβλέπων: **Ευάγγελος Καρβούνης**, Αναπληρωτής Καθηγητής
