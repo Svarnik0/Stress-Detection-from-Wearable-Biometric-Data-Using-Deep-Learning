@@ -70,6 +70,8 @@ Stress-Predict-Dataset-main/
 
 Απαιτείται **Python 3.9–3.11** (TensorFlow 2.12). Συνιστάται GPU, αλλά δεν είναι απαραίτητη.
 
+Το αποθετήριο δεν περιλαμβάνει virtual environment, οπότε δημιουργήστε το δικό σας και εγκαταστήστε τις βιβλιοθήκες από το `requirements.txt`:
+
 ```bash
 git clone https://github.com/Svarnik0/Stress-Detection-from-Wearable-Biometric-Data-Using-Deep-Learning.git
 cd Stress-Detection-from-Wearable-Biometric-Data-Using-Deep-Learning
@@ -87,7 +89,10 @@ python download_datasets.py
 
 ```bash
 # 1. Engineered χαρακτηριστικά για το WESAD
-cd Utility && python FFT_Processing.py && cd ..
+cd Utility
+python FFT_Processing.py                  # min–max κανονικοποίηση → Features_FFT_Normalized/ (LOSO)
+python FFT_Processing.py --no-normalize   # χωρίς κανονικοποίηση → Features_FFT/ (cross-dataset Fusion)
+cd ..
 
 # 2. Εκπαίδευση & αξιολόγηση Leave-One-Subject-Out
 python FFT_CNN.py           # Baseline CNN
@@ -119,8 +124,7 @@ python RAG_CNN.py           # ή RAG_transformer.py / RAG_Fusion.py
 ├── docs/
 │   └── DOCUMENTATION.md           # Πλήρης τεχνική τεκμηρίωση
 └── Utility/
-    ├── FFT_Processing.py          # Engineered χαρακτηριστικά για το WESAD
-    ├── FFT_Processing51.py        # Πειραματική εκδοχή (συνδυασμένα χαρακτηριστικά)
+    ├── FFT_Processing.py          # Engineered χαρακτηριστικά για το WESAD (--no-normalize για το Features_FFT/)
     ├── Ablation.py                # Ablation study ανά τροπικότητα
     ├── Labeling.py                # Ετικέτες για τις καταγραφές του Stress-Predict
     ├── Extraction_Cross_Dataset.py  # Engineered χαρακτηριστικά για το Stress-Predict
@@ -133,7 +137,8 @@ python RAG_CNN.py           # ή RAG_transformer.py / RAG_Fusion.py
 
 ```
 wesad-wearable-stress-affect-detection-dataset/versions/1/WESAD/
-└── Features_FFT_Normalized/       # S{id}_fft_feat.npz (engineered χαρακτηριστικά)
+├── Features_FFT_Normalized/       # S{id}_fft_feat.npz — engineered χαρακτηριστικά, min–max κανονικοποιημένα σήματα (LOSO)
+└── Features_FFT/                  # S{id}_fft_feat.npz — engineered χαρακτηριστικά, μη κανονικοποιημένα σήματα (cross-dataset)
 Stress-Predict-Dataset-main/
 Labeled_npz/                       # S{id}_labeled.npz + Features_Engineered/
 models/                            # E4/ (Baseline CNN ανά fold), ablation/, τελικό μοντέλο CNN
