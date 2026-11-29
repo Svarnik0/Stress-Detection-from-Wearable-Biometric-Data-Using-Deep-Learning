@@ -68,7 +68,7 @@ Stress-Predict-Dataset-main/
 
 ## Εγκατάσταση
 
-Απαιτείται **Python 3.9+** (TensorFlow 2.x). Συνιστάται GPU, αλλά δεν είναι απαραίτητη.
+Απαιτείται **Python 3.9–3.11** (TensorFlow 2.12). Συνιστάται GPU, αλλά δεν είναι απαραίτητη.
 
 ```bash
 git clone https://github.com/Svarnik0/Stress-Detection-from-Wearable-Biometric-Data-Using-Deep-Learning.git
@@ -83,18 +83,24 @@ python download_datasets.py
 
 ## Χρήση
 
-Το pipeline εκτελείται σε στάδια. Η πλήρης σειρά και τα αρχεία που παράγει κάθε βήμα περιγράφονται στο [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md#7-running-the-pipeline).
+Τα scripts χρησιμοποιούν σχετικές διαδρομές (relative paths), οπότε **κάθε script εκτελείται μέσα από τον φάκελο στον οποίο βρίσκεται**. Η πλήρης σειρά και τα αρχεία που παράγει κάθε βήμα περιγράφονται στο [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md#7-running-the-pipeline).
 
-1. **Εξαγωγή χαρακτηριστικών** — φάσματα FFT και engineered χαρακτηριστικά ανά υποκείμενο, αποθηκευμένα ως αρχεία `.npz` μέσα στον φάκελο του WESAD (`Features_FFT_Normalized/`, `Features_Engineered/`).
-2. **Εκπαίδευση & αξιολόγηση LOSO**
-   ```bash
-   python FFT_CNN.py           # Baseline CNN
-   python FFT_Transformer.py   # Transformer
-   python FFT_Fusion.py        # Multimodal Fusion CNN
-   ```
-   Κάθε script εκπαιδεύει ένα μοντέλο ανά υποκείμενο αξιολόγησης, αποθηκεύει τα μοντέλα, εμφανίζει τις μετρικές ανά fold και τον μέσο όρο και δημιουργεί τα διαγράμματα.
-3. **Demo / RAG interface** — φορτώνει ένα εκπαιδευμένο μοντέλο και επεξεργάζεται διαδοχικά τα παράθυρα ενός υποκειμένου, εμφανίζοντας την πρόβλεψη, την πιθανότητα στρες, τη συμβολή κάθε σήματος, τις κυρίαρχες συχνότητες, μια φυσιολογική ερμηνεία και τις ετικέτες των πιο παρόμοιων παραθύρων εκπαίδευσης.
-4. **Βοηθητικά scripts** — βελτιστοποίηση υπερπαραμέτρων (Optuna), ablation study, labeling και εξαγωγή χαρακτηριστικών για το Stress-Predict, εκπαίδευση τελικών μοντέλων σε όλο το WESAD και cross-dataset αξιολόγηση.
+```bash
+# 1. Engineered χαρακτηριστικά για το WESAD
+cd Utility && python FFT_Processing.py && cd ..
+
+# 2. Εκπαίδευση & αξιολόγηση Leave-One-Subject-Out
+python FFT_CNN.py           # Baseline CNN
+python FFT_Transformer.py   # Transformer
+python FFT_Fusion.py        # Multimodal Fusion CNN
+
+# 3. Demo / RAG interface (χρησιμοποιεί τα μοντέλα του βήματος 2)
+python RAG_CNN.py           # ή RAG_transformer.py / RAG_Fusion.py
+```
+
+Κάθε script εκπαίδευσης εκπαιδεύει ένα μοντέλο ανά υποκείμενο αξιολόγησης, αποθηκεύει τα μοντέλα, εμφανίζει τις μετρικές ανά fold και τον μέσο όρο και δημιουργεί τα διαγράμματα. Το demo επεξεργάζεται διαδοχικά τα παράθυρα ενός υποκειμένου με ένα εκπαιδευμένο μοντέλο και εμφανίζει την πρόβλεψη, την πιθανότητα στρες, τη συμβολή κάθε σήματος (SHAP), τις κυρίαρχες συχνότητες, μια φυσιολογική ερμηνεία και τις ετικέτες των πιο παρόμοιων παραθύρων εκπαίδευσης.
+
+Ο φάκελος `Utility/` περιέχει τα υπόλοιπα πειράματα: βελτιστοποίηση υπερπαραμέτρων (`Finetunning/`), το ablation study, labeling και εξαγωγή χαρακτηριστικών για το Stress-Predict, εκπαίδευση των τελικών μοντέλων σε όλο το WESAD (`Train/`) και cross-dataset αξιολόγηση (`Cross Dataset Evaluation/`).
 
 > Τα εκπαιδευμένα μοντέλα (`.h5`) δεν περιλαμβάνονται στο αποθετήριο. Δημιουργούνται όταν εκτελεστούν τα scripts εκπαίδευσης.
 
@@ -102,23 +108,37 @@ python download_datasets.py
 
 ```
 .
-├── FFT_CNN.py                  # Baseline CNN — εκπαίδευση, αξιολόγηση LOSO, διαγράμματα
-├── FFT_Transformer.py          # Transformer — εκπαίδευση, αξιολόγηση LOSO, διαγράμματα
-├── FFT_Fusion.py               # Fusion CNN (FFT + engineered χαρακτηριστικά)
-├── download_datasets.py        # Κατέβασμα WESAD και Stress-Predict
+├── FFT_CNN.py                     # Baseline CNN — εκπαίδευση LOSO, αξιολόγηση, διαγράμματα
+├── FFT_Transformer.py             # Transformer — εκπαίδευση LOSO, αξιολόγηση, διαγράμματα
+├── FFT_Fusion.py                  # Fusion CNN (FFT + engineered χαρακτηριστικά)
+├── RAG_CNN.py                     # Demo / RAG interface — Baseline CNN
+├── RAG_transformer.py             # Demo / RAG interface — Transformer
+├── RAG_Fusion.py                  # Demo / RAG interface — Fusion CNN
+├── download_datasets.py           # Κατέβασμα WESAD και Stress-Predict
 ├── requirements.txt
 ├── docs/
-│   └── DOCUMENTATION.md        # Πλήρης τεχνική τεκμηρίωση
-│
-│   # Δημιουργούνται κατά την εκτέλεση (δεν περιλαμβάνονται):
-├── wesad-wearable-stress-affect-detection-dataset/versions/1/WESAD/
-│   ├── Features_FFT_Normalized/    # S{id}_fft_feat.npz
-│   └── Features_Engineered/        # S{id}_eng_feat.npz
-├── Stress-Predict-Dataset-main/
-├── Labeled_npz/                # Παράθυρα Stress-Predict με ετικέτες (S{id}_labeled.npz)
-├── models/                     # Μοντέλα Baseline CNN (ανά fold, ablation, τελικά)
-├── models_hybrid/              # Μοντέλα Fusion CNN + στατιστικά κανονικοποίησης
-└── transformer_models/         # Μοντέλα Transformer + στατιστικά κανονικοποίησης
+│   └── DOCUMENTATION.md           # Πλήρης τεχνική τεκμηρίωση
+└── Utility/
+    ├── FFT_Processing.py          # Engineered χαρακτηριστικά για το WESAD
+    ├── FFT_Processing51.py        # Πειραματική εκδοχή (συνδυασμένα χαρακτηριστικά)
+    ├── Ablation.py                # Ablation study ανά τροπικότητα
+    ├── Labeling.py                # Ετικέτες για τις καταγραφές του Stress-Predict
+    ├── Extraction_Cross_Dataset.py  # Engineered χαρακτηριστικά για το Stress-Predict
+    ├── Finetunning/               # Βελτιστοποίηση με Optuna: Finetune_CNN / _transformer / _Fusion
+    ├── Train/                     # Τελικά μοντέλα σε όλο το WESAD: Train_CNN / _Transformer / _Fusion
+    └── Cross Dataset Evaluation/  # Cross_Dataset_CNN / _Transformer / _Fusion
+```
+
+Δημιουργούνται κατά την εκτέλεση (δεν περιλαμβάνονται):
+
+```
+wesad-wearable-stress-affect-detection-dataset/versions/1/WESAD/
+└── Features_FFT_Normalized/       # S{id}_fft_feat.npz (engineered χαρακτηριστικά)
+Stress-Predict-Dataset-main/
+Labeled_npz/                       # S{id}_labeled.npz + Features_Engineered/
+models/                            # E4/ (Baseline CNN ανά fold), ablation/, τελικό μοντέλο CNN
+transformer_models/                # E4/ (Transformer ανά fold), τελικό μοντέλο + στατιστικά
+models_hybrid/                     # HybridCNN/ (Fusion ανά fold), τελικό μοντέλο + στατιστικά
 ```
 
 ## Περιορισμοί

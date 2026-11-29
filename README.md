@@ -1,444 +1,165 @@
-# Technical Documentation
+# Stress Detection from Wearable Biometric Data Using Deep Learning
 
-**Stress Detection from Wearable Biometric Data Using Deep Learning**
+**English** | [Ελληνικά](README.el.md)
 
-[← Back to README](../README.md) · [Ελληνικά](../README.el.md)
+Deep learning pipeline for detecting **stress** (stress vs. non-stress) from wrist-worn wearable sensor signals — accelerometer (ACC), blood volume pulse (BVP), electrodermal activity (EDA) and skin temperature (TEMP) — with physiological interpretation of each prediction and indicators related to fatigue and mental well-being.
 
-This document describes the data, preprocessing, models, training procedure, evaluation protocols, demo interface and results of the project. It summarizes the methodology of the accompanying thesis *"Biometric Analysis from Wearables for Detecting Stress, Fatigue & Mental Health Indicators with Deep Learning"* (University of Western Macedonia, 2026).
+The project compares three architectures — a **Baseline CNN**, a **Transformer** and a **Multimodal Fusion CNN** — under two strict evaluation protocols: **cross-subject** (Leave-One-Subject-Out on WESAD) and **cross-dataset** (trained on WESAD, tested on Stress-Predict). It also includes an ablation study per sensor modality and a small demo with explainability (SHAP) and retrieval of similar examples (RAG).
 
-## Contents
+> This repository accompanies the undergraduate thesis *"Biometric Analysis from Wearables for Detecting Stress, Fatigue & Mental Health Indicators with Deep Learning"* (Department of Informatics, University of Western Macedonia, 2026).
 
-1. [Overview](#1-overview)
-2. [Datasets](#2-datasets)
-3. [Preprocessing pipeline](#3-preprocessing-pipeline)
-4. [Feature extraction](#4-feature-extraction)
-5. [Models](#5-models)
-6. [Training and evaluation](#6-training-and-evaluation)
-7. [Running the pipeline](#7-running-the-pipeline)
-8. [Cross-dataset evaluation](#8-cross-dataset-evaluation)
-9. [Ablation study](#9-ablation-study)
-10. [Demo / RAG interface](#10-demo--rag-interface)
-11. [Visualizations and interpretability](#11-visualizations-and-interpretability)
-12. [Reproducibility](#12-reproducibility)
-13. [Results](#13-results)
-14. [Limitations](#14-limitations)
-15. [Future work](#15-future-work)
+For full technical details see the **[documentation](docs/DOCUMENTATION.md)**.
 
 ---
 
-## 1. Overview
+## Highlights
 
-**Goal:** classify fixed-length windows of wrist-worn sensor data as **stress (1)** or **non-stress (0)**, and give a physiological explanation of each prediction.
+- **Spectral + physiological representation**: FFT features from overlapping sub-windows combined with engineered features (HRV, EDA tonic/phasic, temperature and motion statistics).
+- **Three model families**: 2D-CNN on FFT spectra, Transformer encoder on spectral sequences, and a dual-input Fusion CNN (FFT branch + engineered-feature branch).
+- **Rigorous evaluation**: Leave-One-Subject-Out cross-validation, cross-dataset transfer, and 10 complementary metrics (Accuracy, Precision, Recall, Specificity, F1, ROC-AUC, PR-AUC, MCC, Balanced Accuracy, Cross-Entropy).
+- **Hyperparameter tuning** with Optuna (Bayesian optimization).
+- **Interpretability**: confusion matrices, ROC/PR curves, permutation feature importance, Integrated Gradients, saliency maps, SHAP.
+- **Demo / RAG interface** that simulates near-real-time prediction window by window and explains each decision.
 
-**Research questions**
-- Which physiological signals are most informative for detecting stress?
-- How can signals from different sensors be combined (sensor fusion) to improve classification?
-- How well do models generalize to **new people** (cross-subject) and to **a different dataset** (cross-dataset)?
+## Results
 
-**Pipeline at a glance**
+### Cross-subject (LOSO on WESAD, 15 subjects, mean ± std)
 
-```
-Raw E4 signals (ACC, BVP, EDA, TEMP)
-        │
-        ▼
-Resample to 64 Hz ─► align labels ─► filter ─► min–max normalize
-        │
-        ▼
-60 s windows (majority-vote label) ─► overlapping sub-windows (step 0.25 s)
-        │
-        ├──► FFT per sub-window ─► averaged spectrum (210 bins per signal)
-        └──► Engineered features (HRV, EDA, TEMP, ACC)
-        │
-        ▼
-Baseline CNN  |  Transformer  |  Fusion CNN (FFT + engineered)
-        │
-        ▼
-LOSO evaluation on WESAD  ·  Cross-dataset test on Stress-Predict  ·  Ablation  ·  Demo
-```
+| Model | Accuracy | F1 | ROC-AUC | PR-AUC | MCC | Balanced Acc. |
+|---|---|---|---|---|---|---|
+| Baseline CNN | 0.856 ± 0.079 | 0.856 ± 0.078 | 0.930 ± 0.083 | 0.853 ± 0.123 | 0.663 ± 0.186 | 0.817 ± 0.109 |
+| Transformer | 0.890 ± 0.125 | 0.888 ± 0.130 | 0.913 ± 0.165 | 0.838 ± 0.219 | 0.726 ± 0.350 | 0.868 ± 0.184 |
+| **Fusion CNN** | **0.941 ± 0.055** | **0.941 ± 0.055** | **0.983 ± 0.026** | **0.964 ± 0.059** | **0.866 ± 0.124** | **0.927 ± 0.071** |
 
----
+### Cross-dataset (trained on WESAD → tested on Stress-Predict)
 
-## 2. Datasets
+| Model | Accuracy | Balanced Acc. | ROC-AUC | PR-AUC | MCC |
+|---|---|---|---|---|---|
+| Transformer | 0.577 | 0.595 | 0.603 | 0.401 | 0.178 |
+| Fusion CNN | 0.640 | 0.610 | 0.656 | 0.474 | 0.208 |
+| **CNN** (focal loss, FFT normalization) | **0.693** | 0.609 | **0.704** | **0.501** | **0.245** |
 
-### 2.1 WESAD (training / cross-subject evaluation)
+**Key findings**
+- Fusing spectral and engineered features gives the best and most stable cross-subject performance — no subject collapses.
+- Generalizing across datasets is much harder than across people: all models drop to ~0.58–0.69 accuracy, and spectral (FFT) features transfer best.
+- In the ablation study, removing **EDA** hurts the most (accuracy 0.71, balanced accuracy 0.51), confirming it as the key stress biomarker.
 
-WESAD (Wearable Stress and Affect Detection, Schmidt et al., ICMI 2018) contains data from **15 participants** (12 male, 3 female, mean age 27.5 ± 2.4). Of the 17 people recorded, two (S1, S12) were discarded because of sensor malfunction, so subject IDs are **S2–S11 and S13–S17**.
+## Datasets
 
-Two devices were worn:
-
-| Device | Location | Signals | Sampling rate |
+| Dataset | Subjects | Device | Source |
 |---|---|---|---|
-| RespiBAN Professional | Chest | ECG, EDA, EMG, RESP, TEMP, ACC | 700 Hz |
-| **Empatica E4** | Wrist (non-dominant) | **BVP** 64 Hz, **EDA** 4 Hz, **TEMP** 4 Hz, **ACC** 32 Hz | — |
+| [WESAD](https://ubi29.informatik.uni-siegen.de/usi/data_wesad.html) | 15 (S2–S17, no S1/S12) | Empatica E4 (wrist) + RespiBAN (chest) | Kaggle mirror: `orvile/wesad-wearable-stress-affect-detection-dataset` |
+| [Stress-Predict](https://github.com/italha-d/Stress-Predict-Dataset) | 35 (S01–S35) | Empatica E4 (wrist) | GitHub: `italha-d/Stress-Predict-Dataset` |
 
-**This project uses only the Empatica E4 wrist signals**, so that the models can be applied to the wrist-only Stress-Predict dataset.
+Only the **wrist (Empatica E4)** signals are used, so both datasets share the same modalities. Labels are binarized: **stress = 1**, **baseline + amusement = 0**.
 
-**Study protocol:** a 20-minute neutral baseline (reading), an amusement condition (11 funny video clips, ≈392 s), the Trier Social Stress Test (TSST: a 5-minute speech in front of a panel plus 5 minutes of mental arithmetic) followed by rest, and guided meditation (≈7 min). Participants also completed questionnaires (PANAS, STAI, SAM, SSSQ).
+The datasets are **not included** in this repository. Download them with:
 
-**Labels used:** in the WESAD label array, `1 = baseline`, `2 = stress`, `3 = amusement`, `4 = meditation`; `0` and `5–7` are transient or undefined. Labels `0, 4, 5, 6, 7` are removed and the rest are mapped to binary:
+```bash
+python download_datasets.py
+```
 
-| Original | Binary |
-|---|---|
-| 1 baseline | 0 |
-| 2 stress | 1 |
-| 3 amusement | 0 |
-
-**Source:** Kaggle mirror `orvile/wesad-wearable-stress-affect-detection-dataset` (version 1), downloaded with `kagglehub`. Expected location:
+This creates, in the project folder:
 
 ```
 wesad-wearable-stress-affect-detection-dataset/versions/1/WESAD/
-├── S2/
-│   ├── S2.pkl            # synchronized signals + labels (used by the pipeline)
-│   ├── S2_quest.csv
-│   ├── S2_readme.txt
-│   ├── S2_respiban.txt
-│   └── S2_E4_Data/       # raw E4 CSV export
-├── S3/ … S17/
-└── wesad_readme.pdf
-```
-
-### 2.2 Stress-Predict (cross-dataset evaluation)
-
-Stress-Predict (Iqbal et al., *Sensors* 2022) contains Empatica E4 recordings from **35 participants** (S01–S35) during a stress-inducing protocol. Respiratory rate is estimated from PPG with the algorithm of Iqbal et al. (*J. Med. Biol. Eng.* 2022).
-
-```
 Stress-Predict-Dataset-main/
-├── Processed_data/
-│   ├── Improved_All_Combined_hr_rsp_binary.csv   # used for labels
-│   ├── Questionnaires_scores.xlsx
-│   └── Time_logs.xlsx
-└── Raw_data/
-    └── S01/ … S35/   # ACC.csv, BVP.csv, EDA.csv, TEMP.csv, HR.csv, IBI.csv, info.txt, tags_SXX.csv
 ```
 
-It is used **only for testing**; models never see it during training.
+## Installation
 
-### 2.3 Downloading
+Requires **Python 3.9–3.11** (TensorFlow 2.12). A GPU is recommended but not required.
 
 ```bash
-python download_datasets.py                  # both datasets, into the project folder
-python download_datasets.py --only wesad     # or --only stress-predict
-python download_datasets.py --root <folder>  # different destination
-python download_datasets.py --force          # re-download
+git clone https://github.com/Svarnik0/Stress-Detection-from-Wearable-Biometric-Data-Using-Deep-Learning.git
+cd Stress-Detection-from-Wearable-Biometric-Data-Using-Deep-Learning
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+python download_datasets.py
 ```
 
-If Kaggle asks for credentials, create an API token at <https://www.kaggle.com/settings> and save it as `~/.kaggle/kaggle.json`.
+Main libraries: TensorFlow/Keras, NumPy, SciPy, pandas, scikit-learn, NeuroKit2, Optuna, SHAP, Matplotlib, Seaborn, kagglehub.
 
----
+## Usage
 
-## 3. Preprocessing pipeline
+The scripts use relative paths, so **run each script from the folder it is in**. The full order and the outputs of each step are in [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md#7-running-the-pipeline).
 
-The core preprocessing is implemented by a `Subject` class plus loading and segmentation functions. It is deterministic and applied identically to every subject.
+```bash
+# 1. Engineered features for WESAD
+cd Utility && python FFT_Processing.py && cd ..
 
-### 3.1 Loading and resampling
-1. Each subject's `S{id}.pkl` is loaded and the wrist signals are extracted at their native rates (BVP 64 Hz, ACC 32 Hz, EDA 4 Hz, TEMP 4 Hz).
-2. All signals are **resampled to 64 Hz** for time alignment across modalities.
-3. Labels (originally 700 Hz) are aligned to the signals by **forward filling**.
+# 2. Training & Leave-One-Subject-Out evaluation
+python FFT_CNN.py           # Baseline CNN
+python FFT_Transformer.py   # Transformer
+python FFT_Fusion.py        # Multimodal Fusion CNN
 
-### 3.2 Filtering
-
-| Signal | CNN pipeline (Butterworth) |
-|---|---|
-| ACC | Low-pass, 10 Hz cut-off |
-| BVP | Band-pass 0.5–8 Hz |
-| EDA | Band-pass 0.05–1 Hz (keeps tonic and phasic components) |
-| TEMP | Band-pass 0.01–0.5 Hz |
-
-For engineered features, BVP is band-passed at 0.7–4.5 Hz to isolate the cardiac component, and EDA is decomposed into tonic and phasic components (NeuroKit2).
-
-**The Transformer pipeline applies no filtering**: its input is already in the frequency domain, and the attention mechanism learns which frequency components matter. This also gave better results experimentally.
-
-### 3.3 Label cleaning and normalization
-- Irrelevant states are removed and labels are binarized (see §2.1).
-- **Min–max normalization per subject and per channel** to the range [0, 1], to reduce between-subject differences in scale.
-
-### 3.4 Segmentation (multi-level windowing)
-1. **Main windows:** non-overlapping **60 s** windows (3,840 samples per channel at 64 Hz). Each window gets the **majority-vote** label of its samples.
-2. **Sub-windows:** inside each 60 s window, overlapping sub-windows with a **0.25 s step** and a duration that depends on the signal:
-
-| Signal | Sub-window length | Reason |
-|---|---|---|
-| ACC (x, y, z) | 7 s | Captures short motion patterns |
-| BVP | 30 s | Cardiovascular dynamics |
-| EDA | 30 s | Electrodermal responses at medium time scales |
-| TEMP | 35 s | Slow temperature changes |
-
-The resulting arrays have shape `(windows × channels × timesteps)`. Signals can also be filtered by device (e.g. E4 only) for restricted-sensor experiments.
-
----
-
-## 4. Feature extraction
-
-### 4.1 Spectral (FFT) features
-For each sub-window a Fast Fourier Transform is computed and the magnitude spectrum is taken. The spectral components are sorted by descending power and averaged over all sub-windows of the 60 s window, keeping the **first 210 components per signal**. This gives a fixed-size spectral representation per modality and window, i.e. a matrix of shape `(signals × 210)`.
-
-Saved per subject as `WESAD/Features_FFT_Normalized/S{id}_fft_feat.npz`.
-
-### 4.2 Engineered (hand-crafted) features
-Computed from each 60 s window:
-
-| Modality | Features |
-|---|---|
-| **BVP (HRV)** — 7 | mean RR, SDNN, RMSSD, pNN50, LF/HF ratio, mean HR, std HR |
-| **ACC** — 10 | mean and standard deviation per axis and of the vector magnitude, plus aggregate motion measures |
-| **TEMP** — 6 | mean, standard deviation, min, max, range, linear-regression slope |
-| **EDA** — 13 | basic statistics, tonic and phasic component features, SCR count, mean SCR amplitude, area under the phasic curve |
-
-The counts above add up to 36 because they include one constant placeholder feature (always 0) used as a reference, so each window has **35 informative engineered features**.
-
-Saved per subject as `WESAD/Features_Engineered/S{id}_eng_feat.npz`.
-
-For every window *i* the triple `(Xᵢ, fᵢ, yᵢ)` — FFT features, engineered features, label — is kept strictly aligned.
-
----
-
-## 5. Models
-
-All models output 2 units with a sigmoid activation (binary task) and use Glorot-uniform initialization with a fixed seed. The hyperparameters below are the final values found with Optuna (§6.3).
-
-### 5.1 Baseline CNN — `FFT_CNN.py`
-
-Input: FFT matrix of shape `(num_signals, 210, 1)`.
-
-```
-Conv2D(128, 1×3, ReLU) → Dropout(0.40)
-Conv2D(64, 1×3, ReLU) → MaxPool(1×2) → Dropout(0.24)
-Conv2D(128, 1×3, ReLU) → Dropout(0.40) → MaxPool(1×2) → Dropout(0.40)
-Flatten
-Dense(64, ReLU) → Dropout(0.24)
-Dense(32, ReLU) → Dropout(0.39)
-Dense(2, sigmoid)
+# 3. Demo / RAG interface (uses the models from step 2)
+python RAG_CNN.py           # or RAG_transformer.py / RAG_Fusion.py
 ```
 
-Optimizer **RMSprop** (lr ≈ 9.19e-4), binary cross-entropy loss. The 1×3 kernels convolve along the frequency axis of each signal.
+Each training script trains one model per held-out subject, saves the models, prints per-fold and mean metrics and generates the plots. The demo streams the windows of a subject through a trained model and prints the prediction, stress probability, per-signal contributions (SHAP), dominant frequencies, a physiological interpretation and the labels of the most similar training windows.
 
-### 5.2 Transformer — `FFT_Transformer.py`
+The `Utility/` folder contains the remaining experiments: hyperparameter tuning (`Finetunning/`), the ablation study, labeling and feature extraction for Stress-Predict, training of the final models on all of WESAD (`Train/`) and cross-dataset evaluation (`Cross Dataset Evaluation/`).
 
-The FFT features are fed as sequences to Transformer encoder blocks.
+> Trained model files (`.h5`) are not tracked in the repository. They are created when you run the training scripts.
 
-```
-Encoder block (× num_transformer_blocks):
-    LayerNorm → MultiHeadAttention → Dropout → + residual
-    LayerNorm → Conv1D(ff_dim, 1, ReLU) → Dropout → Conv1D(d_model, 1) → + residual
-GlobalAveragePooling1D
-MLP: Dense(256, ReLU) → Dropout
-Dense(2, sigmoid)
-```
-
-| Hyperparameter | Value |
-|---|---|
-| head_size | 128 |
-| num_heads | 2 |
-| ff_dim | 256 |
-| num_transformer_blocks | 1 |
-| mlp_units | [256] |
-| dropout / mlp_dropout | 0.374 / 0.276 |
-| learning rate | ≈ 1.75e-4 |
-
-### 5.3 Multimodal Fusion CNN — `FFT_Fusion.py`
-
-A dual-input network that performs **intermediate (feature-level) fusion**.
+## Project structure
 
 ```
-FFT branch (num_signals × 210 × 1)          Engineered branch (num_eng_features)
-  Conv2D(32, 1×3) → Dropout(0.48)              Dense(32) → Dropout(0.21)
-  Conv2D(64, 1×3) → MaxPool → Dropout(0.23)    Dense(64) → Dropout(0.30)
-  Conv2D(64, 1×3) → MaxPool → Flatten
-  Dropout(0.26)
-                 └──────────── concatenate ────────────┘
-                       Dense(128) → Dropout(0.32)
-                       Dense(32)  → Dropout(0.28)
-                       Dense(2, sigmoid)
+.
+├── FFT_CNN.py                     # Baseline CNN — LOSO training, evaluation, plots
+├── FFT_Transformer.py             # Transformer — LOSO training, evaluation, plots
+├── FFT_Fusion.py                  # Fusion CNN (FFT + engineered features)
+├── RAG_CNN.py                     # Demo / RAG interface — Baseline CNN
+├── RAG_transformer.py             # Demo / RAG interface — Transformer
+├── RAG_Fusion.py                  # Demo / RAG interface — Fusion CNN
+├── download_datasets.py           # Downloads WESAD and Stress-Predict
+├── requirements.txt
+├── docs/
+│   └── DOCUMENTATION.md           # Full technical documentation
+└── Utility/
+    ├── FFT_Processing.py          # Engineered features for WESAD
+    ├── FFT_Processing51.py        # Experimental variant (combined features)
+    ├── Ablation.py                # Ablation study per modality
+    ├── Labeling.py                # Labels the Stress-Predict recordings
+    ├── Extraction_Cross_Dataset.py  # Engineered features for Stress-Predict
+    ├── Finetunning/               # Optuna tuning: Finetune_CNN / _transformer / _Fusion
+    ├── Train/                     # Final models on all of WESAD: Train_CNN / _Transformer / _Fusion
+    └── Cross Dataset Evaluation/  # Cross_Dataset_CNN / _Transformer / _Fusion
 ```
 
-Optimizer **Adam** (lr ≈ 4.54e-3), binary cross-entropy loss. The CNN branch learns low-level spectral patterns, while the dense branch uses physiologically meaningful high-level features.
+Created when running the pipeline (not tracked):
 
----
+```
+wesad-wearable-stress-affect-detection-dataset/versions/1/WESAD/
+└── Features_FFT_Normalized/       # S{id}_fft_feat.npz (engineered features)
+Stress-Predict-Dataset-main/
+Labeled_npz/                       # S{id}_labeled.npz + Features_Engineered/
+models/                            # E4/ (Baseline CNN per fold), ablation/, final CNN model
+transformer_models/                # E4/ (Transformer per fold), final model + stats
+models_hybrid/                     # HybridCNN/ (Fusion per fold), final model + stats
+```
 
-## 6. Training and evaluation
+## Limitations
 
-### 6.1 Leave-One-Subject-Out (LOSO)
-For each of the 15 WESAD subjects, one model is trained on the other 14 subjects and tested on the held-out subject. The subject order is fixed (no random split). Metrics are computed per fold and then averaged (mean ± std).
+- WESAD is a **laboratory** dataset with induced stress (TSST); real-life stress may look different.
+- Small and demographically narrow population (15 subjects).
+- Binary labels simplify stress, which is a continuous state; physiological responses (especially EDA) lag behind labels.
+- Evaluation is **offline**; real-time use would face motion artifacts and signal loss.
+- **Not a medical device.** Results are for research purposes only.
 
-### 6.2 Training details
-- Up to **100 epochs**, batch size **64**, 20% validation split.
-- **EarlyStopping** on `val_loss` and **ModelCheckpoint** to keep the best model.
-- **Class imbalance** is handled with class weights (`{0: 1, 1: weight_balance}`) and/or **focal loss** (`BinaryFocalCrossentropy`, γ = 2).
-- Per-fold models are saved to:
-  - `models/CNN_models/wesad_binary_s{id}_{epochs}.h5`
-  - `transformer_models/Transformer_models/wesad_Transformer_models_binary_s{id}_{epochs}.h5`
-  - `models_hybrid/HybridCNN/fusion_s{id}_best.h5`
+## Citation
 
-### 6.3 Hyperparameter tuning (Optuna)
-Bayesian optimization with **Optuna**, 30 trials per model, minimizing **validation loss** (30 epochs per trial).
+If you use this code, please cite the thesis and the original datasets:
 
-| Model | Search space (main) |
-|---|---|
-| Baseline CNN | filters1–3 ∈ {32, 64, 128}; dense units ∈ {64, 128, 256} / {32, 64, 128}; dropouts 0.2–0.5; lr 1e-4–1e-2 (log); optimizer Adam / RMSprop; batch size ∈ {32, 50, 64} |
-| Transformer | head_size ∈ {32, 64, 128}; num_heads ∈ {2, 4, 8}; ff_dim ∈ {64, 128, 256}; number of blocks; MLP units ∈ {64, 128, 256}; dropout and mlp_dropout 0.1–0.5; batch size ∈ {32, 50, 64} |
-| Fusion CNN | CNN filters and dropouts; engineered-branch units and dropouts; fusion-layer units and dropouts (0.2–0.5); lr; optimizer |
+- P. Schmidt, A. Reiss, R. Duerichen, C. Marberger, K. Van Laerhoven. *Introducing WESAD, a Multimodal Dataset for Wearable Stress and Affect Detection.* ICMI 2018.
+- T. Iqbal et al. *Stress Monitoring Using Wearable Sensors: A Pilot Study and Stress-Predict Dataset.* Sensors 22(21):8135, 2022. https://doi.org/10.3390/s22218135
+- T. Iqbal et al. *Photoplethysmography-Based Respiratory Rate Estimation Algorithm for Health Monitoring Applications.* J. Med. Biol. Eng. 42(2):242–252, 2022. https://doi.org/10.1007/s40846-022-00700-z
 
-### 6.4 Metrics
+The datasets keep their own licenses and terms of use (WESAD: academic, non-commercial use).
 
-| Metric | Definition |
-|---|---|
-| Accuracy | (TP + TN) / (TP + TN + FP + FN) |
-| Precision | TP / (TP + FP) |
-| Recall (Sensitivity) | TP / (TP + FN) |
-| Specificity | TN / (TN + FP) |
-| Balanced Accuracy | (Sensitivity + Specificity) / 2 |
-| F1-score | 2 · Precision · Recall / (Precision + Recall) |
-| ROC-AUC | Area under the ROC curve |
-| PR-AUC | Area under the precision–recall curve (informative under class imbalance) |
-| MCC | Matthews Correlation Coefficient, range [-1, 1] |
-| Cross-Entropy | Log-loss of predicted probabilities (calibration) |
+## Author
 
-MCC, PR-AUC and Balanced Accuracy are reported alongside accuracy because the classes are imbalanced.
-
----
-
-## 7. Running the pipeline
-
-The scripts use **relative paths**, so run each one from the folder it is in.
-
-| Step | What it does | Main outputs |
-|---|---|---|
-| 0. Download | `python download_datasets.py` | `wesad-…/versions/1/WESAD/`, `Stress-Predict-Dataset-main/` |
-| 1. Feature extraction (WESAD) | FFT and engineered features per subject | `WESAD/Features_FFT_Normalized/`, `WESAD/Features_Engineered/` |
-| 2. LOSO training & evaluation | `FFT_CNN.py`, `FFT_Transformer.py`, `FFT_Fusion.py` | per-fold models, metrics, plots |
-| 3. Hyperparameter tuning *(optional)* | Optuna scripts for each model | best hyperparameters |
-| 4. Ablation study *(optional)* | Baseline CNN with one modality removed at a time | `models/ablation/{NO_X}_s{id}.h5`, metrics |
-| 5. Demo / RAG | Streams windows through a trained model with explanations | console output |
-| 6. Stress-Predict labeling | Aligns labels with each modality | `Labeled_npz/S{id}_labeled.npz` |
-| 7. Stress-Predict feature extraction | Same features as for WESAD | engineered features `S{id}_eng_feat.npz` |
-| 8. Final models | Each architecture trained on **all** of WESAD | `models/wesad_binary_all_subjects.h5`, `models_hybrid/fusion_all_subjects.h5`, `transformer_models/wesad_binary_allsubjects.h5`, normalization stats (`*_stats.pkl`) |
-| 9. Cross-dataset evaluation | Tests the final models on Stress-Predict | metrics, confusion matrices |
-
-Steps 2–5 depend on step 1; steps 8–9 depend on steps 1, 6 and 7.
-
----
-
-## 8. Cross-dataset evaluation
-
-This is a harder test than cross-subject: the sensors' context, recording protocol, sampling procedure and population all change at once (**dataset shift**).
-
-1. **Labeling:** labels from `Improved_All_Combined_hr_rsp_binary.csv` are matched to each participant and **resampled to the length of each modality** (TEMP, ACC, EDA, BVP), so all channels are aligned in time. The result is saved as `Labeled_npz/S{id}_labeled.npz`.
-2. **Same preprocessing** as for WESAD (resampling, windowing, FFT and engineered features).
-3. **Normalization with the training statistics:** the evaluation data is standardized with the mean and standard deviation of the WESAD training set (saved as `.pkl` files), so no information from the test distribution leaks into the model.
-4. **Final models** trained on all WESAD subjects are applied **without fine-tuning**.
-
----
-
-## 9. Ablation study
-
-The Baseline CNN is retrained with one modality removed at a time (`NO_ACC`, `NO_BVP`, `NO_EDA`, `NO_TEMP`) and evaluated with the same LOSO protocol.
-
-| Ablation | Acc | Prec | Rec | Spec | F1 | ROC-AUC | PR-AUC | MCC | BalAcc | CE |
-|---|---|---|---|---|---|---|---|---|---|---|
-| NO_ACC | 0.852 | 0.853 | 0.852 | 0.956 | 0.852 | 0.896 | 0.813 | 0.604 | 0.784 | 0.416 |
-| NO_BVP | 0.881 | 0.879 | 0.879 | 0.930 | 0.879 | 0.936 | 0.871 | 0.699 | 0.838 | 0.358 |
-| NO_EDA | 0.710 | 0.699 | 0.727 | 0.941 | 0.708 | 0.619 | 0.486 | 0.025 | 0.507 | 0.650 |
-| NO_TEMP | 0.866 | 0.873 | 0.864 | 0.948 | 0.868 | 0.922 | 0.857 | 0.654 | 0.810 | 0.369 |
-
-- **EDA** is the most critical signal: without it the model is close to chance (balanced accuracy 0.51, MCC 0.03).
-- Removing **ACC** lowers balanced accuracy and ROC-AUC, so motion information matters too.
-- Removing **BVP** slightly *improves* the Baseline CNN, suggesting its raw spectrum adds noise or redundancy for this model (HRV features from BVP are still valuable in the Fusion CNN).
-- **TEMP** contributes complementary information and stabilizes predictions.
-
----
-
-## 10. Demo / RAG interface
-
-A console demo that simulates near-real-time analysis: it loads a trained model and processes a subject's data **window by window**. It supports all three architectures (CNN, Transformer, Fusion CNN).
-
-For each window it shows:
-
-1. **Prediction** — predicted class, ground-truth label and stress probability, e.g.
-   ```
-   Prediction: 1
-   Ground Truth: 0
-   Stress Probability: 0.996
-   ```
-2. **Signal contributions** (SHAP), e.g. `BVP: 10.84, TEMP: 9.67, EDA: 5.43, ACC_z: 2.05, ACC_y: 1.74, ACC_x: 1.73`.
-3. **Dominant frequencies** of each signal (FFT) and their amplitudes.
-4. **Per-signal assessment** — whether each signal shows stress-related patterns (compared with class templates), and motion intensity: high motion → increased activity/nervousness, low motion → stillness/possible fatigue.
-5. **Engineered-feature explanation** (Fusion CNN only) — SHAP contributions of HRV features such as RMSSD, pNN50, mean RR and std RR, with the direction of their effect (e.g. `HRV_pNN50 → increases`, `HRV_RMSSD → decreases`), compared against thresholds.
-6. **Physiological interpretation** — a short summary such as increased heart rate or electrodermal activity, known markers of sympathetic activation.
-7. **Retrieval (RAG)** — a k-nearest-neighbours retriever built on all training windows returns the **most similar past windows** and their labels (e.g. `Label: 0, Label: 1, Label: 0`), so the prediction can be compared with similar known cases.
-
-The CNN and Transformer demos only explain signals and spectra; HRV-level explanations need the engineered features used by the Fusion CNN.
-
----
-
-## 11. Visualizations and interpretability
-
-The training scripts generate automatically:
-- **Confusion matrices** (overall), showing false positives and false negatives.
-- **ROC curves** and **Precision–Recall curves**.
-- **Permutation feature importance** per signal (and, for the Fusion CNN, separately for FFT and engineered features).
-- **Integrated Gradients** and **saliency maps**, per subject and overall.
-- Training/validation loss and accuracy curves.
-
----
-
-## 12. Reproducibility
-
-- A global seed (`SEED = 42`) is set for Python `random`, NumPy and TensorFlow, and `PYTHONHASHSEED` / `TF_DETERMINISTIC_OPS=1` are set. This fixes weight initialization, shuffling, batching, dropout masks and optimization steps.
-- Deterministic GPU operations are enabled where possible.
-- LOSO uses a fixed subject order instead of random splits.
-- Small differences between runs (typically within about ±1% in the metrics) can still occur because of floating-point arithmetic, parallel GPU/CPU execution and FFT computations. They don't affect the comparison between architectures.
-
----
-
-## 13. Results
-
-### 13.1 Cross-subject (LOSO on WESAD)
-
-| Model | Acc | Prec | Rec | Spec | F1 | ROC-AUC | PR-AUC | MCC | BalAcc | CE |
-|---|---|---|---|---|---|---|---|---|---|---|
-| Baseline CNN | 0.8555 ± 0.0791 | 0.8570 ± 0.0779 | 0.8555 ± 0.0791 | 0.9123 ± 0.1101 | 0.8562 ± 0.0784 | 0.9297 ± 0.0833 | 0.8529 ± 0.1227 | 0.6632 ± 0.1856 | 0.8171 ± 0.1093 | 0.4286 ± 0.1312 |
-| Transformer | 0.8903 ± 0.1248 | 0.8865 ± 0.1286 | 0.8902 ± 0.1320 | 0.9247 ± 0.0725 | 0.8883 ± 0.1300 | 0.9132 ± 0.1654 | 0.8375 ± 0.2189 | 0.7258 ± 0.3503 | 0.8684 ± 0.1843 | 0.3324 ± 0.2023 |
-| **Fusion CNN** | **0.9411 ± 0.0553** | **0.9411 ± 0.0553** | **0.9411 ± 0.0553** | **0.9612 ± 0.0634** | **0.9411 ± 0.0553** | **0.9829 ± 0.0255** | **0.9636 ± 0.0586** | **0.8661 ± 0.1243** | **0.9273 ± 0.0707** | **0.1769 ± 0.1476** |
-
-- **Baseline CNN:** good average separation (ROC-AUC 0.93) but unstable across subjects — accuracy drops to 0.57 on S14. It learns the relative ordering of the classes but not a decision threshold that holds for every person.
-- **Transformer:** higher mean accuracy and MCC, and much better on hard subjects (S14: 0.57 → 0.95), but with extreme variation (negative MCC on some subjects), showing sensitivity to distribution shift and small per-subject sample sizes.
-- **Fusion CNN:** best mean performance **and** the lowest variance — no subject collapses and several are classified perfectly. Compared with the Baseline CNN, accuracy improves by about 8.6 percentage points and MCC by about 30.6% (0.66 → 0.87), and cross-entropy drops from 0.43 to 0.18 (better-calibrated probabilities).
-
-### 13.2 Cross-dataset (WESAD → Stress-Predict)
-
-| Model | Loss | Acc | Prec | Rec | BalAcc | ROC-AUC | PR-AUC | MCC |
-|---|---|---|---|---|---|---|---|---|
-| Transformer | 0.2086 | 0.5770 | 0.5791 | 0.5502 | 0.5948 | 0.6032 | 0.4011 | 0.1783 |
-| Fusion CNN | 1.1869 | 0.6404 | 0.6380 | 0.6463 | 0.6099 | 0.6558 | 0.4737 | 0.2078 |
-| **CNN** (focal loss + FFT normalization) | 0.7372 | **0.6930** | **0.6921** | **0.6865** | 0.6088 | **0.7041** | **0.5008** | **0.2454** |
-
-- All models drop sharply (accuracy ≈ 0.58–0.69, MCC < 0.25): generalizing across datasets is much harder than across people.
-- The **Transformer** drops the most and is biased toward the negative class, showing strong dependence on the statistics of the training data.
-- The **Fusion CNN** keeps a better precision–recall balance, but its balanced accuracy (≈ 0.61) shows part of its knowledge is dataset-specific.
-- The **CNN** transfers best: **spectral features are more transferable** than temporal patterns, and focal loss reduces the effect of the class imbalance that grows when the population changes.
-
-### 13.3 Interpretation
-
-Generalization in wearable systems is **hierarchical**: first across users, then — much harder — across datasets. Multimodal fusion mainly solves the first problem by suppressing each person's individual physiological signature. The second requires representations that don't depend on the measurement unit and recording protocol, where frequency-domain features and imbalance-robust losses help most. Truly portable systems need multimodal learning **and** domain-invariant features, not just bigger architectures.
-
----
-
-## 14. Limitations
-
-1. **Laboratory data:** WESAD induces stress with fixed protocols (TSST), which limits ecological validity and partly explains the cross-dataset drop.
-2. **Small population** (15 subjects) with little demographic diversity; models may learn population-specific patterns.
-3. **Binary labels** simplify stress, which is continuous; merging baseline and amusement into "non-stress" may make the model learn activity differences rather than pure stress.
-4. **Label timing:** resampling signals of different rates introduces timing uncertainty, and physiological responses (especially EDA) lag behind the label (label noise).
-5. **Domain shift:** normalizing with training statistics prevents leakage but doesn't remove the shift caused by different sensors and sampling rates.
-6. **Offline evaluation:** real-world streaming data includes motion artifacts, sensor displacement and signal loss.
-7. **Fixed-length windows** assume a stress duration and may miss transitions (stress onset and recovery).
-
-This is **not a medical device**; results reflect a controlled experimental setting.
-
----
-
-## 15. Future work
-
-- **Real-time monitoring:** low-latency sliding windows, fast spectral feature extraction, dynamic threshold calibration, detection of stress onset/recovery, adaptive filtering, signal quality indices, and temporal smoothing (e.g. Hidden Markov Models on top of predictions).
-- **Edge deployment** on smartwatches, smartphones or microcontrollers for low latency, privacy and energy efficiency, using pruning, 8-bit quantization, knowledge distillation and efficient CNN architectures.
-- **Multimodal mental-health assessment:** more classes (e.g. baseline / stress / amusement / meditation), continuous stress levels, fatigue and other indicators, real-life data, more diverse populations and real-time evaluation.
+**Nikolaos Svarnas** — Department of Informatics, University of Western Macedonia, Kastoria
+Supervisor: **Evangelos Karvounis**, Associate Professor
