@@ -2,8 +2,8 @@ import os
 import numpy as np
 import pandas as pd
 
-processed_dir = "../Stress-Predict-Dataset-main/Stress-Predict-Dataset-main/Processed_data"
-raw_dir = "../Stress-Predict-Dataset-main/Stress-Predict-Dataset-main/Raw_data"
+processed_dir = "../Stress-Predict-Dataset-main/Processed_data"
+raw_dir = "../Stress-Predict-Dataset-main/Raw_data"
 output_path = "../Labeled_npz"
 os.makedirs(output_path, exist_ok=True)
 
@@ -108,7 +108,7 @@ for p in participants:
 print("\nAll participants processed and sanity-checked.")
 
 
-def check_labels_for_csv_line(participant_num, full_csv_line, csv_file="../Stress-Predict-Dataset-main\Stress-Predict-Dataset-main\Processed_data/Improved_All_Combined_hr_rsp_binary.csv", npz_folder="../Labeled_npz"):
+def check_labels_for_csv_line(participant_num, full_csv_line, csv_file="../Stress-Predict-Dataset-main/Processed_data/Improved_All_Combined_hr_rsp_binary.csv", npz_folder="../Labeled_npz"):
 
     # Load CSV
     df = pd.read_csv(csv_file)
