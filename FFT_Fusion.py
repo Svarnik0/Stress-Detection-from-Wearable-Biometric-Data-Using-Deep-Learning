@@ -421,7 +421,7 @@ for test_sid in SUBJECT_IDS:
     )
 
     # ---- Train ----
-    """model.fit(
+    model.fit(
         [X_train_fft, X_train_eng],
         y_train_cat,
         epochs=NUM_EPOCHS,
@@ -430,7 +430,7 @@ for test_sid in SUBJECT_IDS:
         validation_split=0.2,
         verbose=1,
         callbacks=[checkpoint, early_stopping]
-    )"""
+    )
 
     # ---- Evaluate ----
     y_prob = model.predict([X_test_fft, X_test_eng])[:, 1]
