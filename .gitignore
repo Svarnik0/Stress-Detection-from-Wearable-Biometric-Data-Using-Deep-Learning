@@ -1,0 +1,13 @@
+# Python virtual environment
+#venv/
+
+# PyCharm files
+.idea/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Temporary files
+*.tmp
+*.log
