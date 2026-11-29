@@ -427,7 +427,7 @@ for test_index in range(num_subjects):
         restore_best_weights=True
     )
 
-    """history = model.fit(
+    history = model.fit(
         X_train,
         y_train,
         epochs=num_epochs,
@@ -436,7 +436,7 @@ for test_index in range(num_subjects):
         validation_split=0.2,
         class_weight={0: 1, 1: weight_balance},
         callbacks=[checkpoint, early_stopping]
-    )"""
+    )
 
 
 def permutation_importance_signals(model, X, y_true):
