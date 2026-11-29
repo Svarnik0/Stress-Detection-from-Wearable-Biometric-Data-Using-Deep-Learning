@@ -425,7 +425,7 @@ with tf.device('/device:GPU:0'):
         )
 
         # -------- TRAIN --------
-        """history = model.fit(
+        history = model.fit(
             X_train,
             y_train,
             validation_split=0.2,
@@ -433,7 +433,7 @@ with tf.device('/device:GPU:0'):
             batch_size=64,
             class_weight={0: 1, 1: weight_balance},
             callbacks=[checkpoint, early_stopping]
-        )"""
+        )
 
 
 def permutation_importance_signals(model, X, y_true):
