@@ -70,6 +70,8 @@ Stress-Predict-Dataset-main/
 
 Requires **Python 3.9–3.11** (TensorFlow 2.12). A GPU is recommended but not required.
 
+The repository doesn't include a virtual environment, so create your own and install the dependencies from `requirements.txt`:
+
 ```bash
 git clone https://github.com/Svarnik0/Stress-Detection-from-Wearable-Biometric-Data-Using-Deep-Learning.git
 cd Stress-Detection-from-Wearable-Biometric-Data-Using-Deep-Learning
@@ -87,7 +89,10 @@ The scripts use relative paths, so **run each script from the folder it is in**.
 
 ```bash
 # 1. Engineered features for WESAD
-cd Utility && python FFT_Processing.py && cd ..
+cd Utility
+python FFT_Processing.py                  # min–max normalized → Features_FFT_Normalized/ (LOSO)
+python FFT_Processing.py --no-normalize   # unnormalized → Features_FFT/ (cross-dataset Fusion)
+cd ..
 
 # 2. Training & Leave-One-Subject-Out evaluation
 python FFT_CNN.py           # Baseline CNN
@@ -119,8 +124,7 @@ The `Utility/` folder contains the remaining experiments: hyperparameter tuning 
 ├── docs/
 │   └── DOCUMENTATION.md           # Full technical documentation
 └── Utility/
-    ├── FFT_Processing.py          # Engineered features for WESAD
-    ├── FFT_Processing51.py        # Experimental variant (combined features)
+    ├── FFT_Processing.py          # Engineered features for WESAD (--no-normalize for Features_FFT/)
     ├── Ablation.py                # Ablation study per modality
     ├── Labeling.py                # Labels the Stress-Predict recordings
     ├── Extraction_Cross_Dataset.py  # Engineered features for Stress-Predict
@@ -133,7 +137,8 @@ Created when running the pipeline (not tracked):
 
 ```
 wesad-wearable-stress-affect-detection-dataset/versions/1/WESAD/
-└── Features_FFT_Normalized/       # S{id}_fft_feat.npz (engineered features)
+├── Features_FFT_Normalized/       # S{id}_fft_feat.npz — engineered features, min–max normalized signals (LOSO)
+└── Features_FFT/                  # S{id}_fft_feat.npz — engineered features, unnormalized signals (cross-dataset)
 Stress-Predict-Dataset-main/
 Labeled_npz/                       # S{id}_labeled.npz + Features_Engineered/
 models/                            # E4/ (Baseline CNN per fold), ablation/, final CNN model
