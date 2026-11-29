@@ -90,7 +90,8 @@ python download_datasets.py
 ```bash
 # 1. Engineered χαρακτηριστικά για το WESAD
 cd Utility
-python FFT_Processing.py                  # min–max κανονικοποίηση → Features_FFT_Normalized/ (LOSO)
+python FFT_Processing.py         # min–max κανονικοποίηση → Features_FFT_Normalized/ (LOSO)
+python FFT_Processing_Cross.py   # χωρίς κανονικοποίηση → Features_FFT/ (cross-dataset Fusion)
 cd ..
 
 # 2. Εκπαίδευση & αξιολόγηση Leave-One-Subject-Out
@@ -123,7 +124,8 @@ python RAG_CNN.py           # ή RAG_transformer.py / RAG_Fusion.py
 ├── docs/
 │   └── DOCUMENTATION.md           # Πλήρης τεχνική τεκμηρίωση
 └── Utility/
-    ├── FFT_Processing.py          # Engineered χαρακτηριστικά για το WESAD (--no-normalize για το Features_FFT/)
+    ├── FFT_Processing.py          # Engineered χαρακτηριστικά για το WESAD
+    ├── FFT_Processing_Cross.py    # Engineered χαρακτηριστικά για το WESAD χωρίς min–max (cross-dataset)
     ├── Ablation.py                # Ablation study ανά τροπικότητα
     ├── Labeling.py                # Ετικέτες για τις καταγραφές του Stress-Predict
     ├── Extraction_Cross_Dataset.py  # Engineered χαρακτηριστικά για το Stress-Predict

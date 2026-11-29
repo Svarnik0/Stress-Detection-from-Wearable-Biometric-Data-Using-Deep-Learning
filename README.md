@@ -90,7 +90,8 @@ The scripts use relative paths, so **run each script from the folder it is in**.
 ```bash
 # 1. Engineered features for WESAD
 cd Utility
-python FFT_Processing.py                  # min–max normalized → Features_FFT_Normalized/ (LOSO)
+python FFT_Processing.py         # min–max normalized → Features_FFT_Normalized/ (LOSO)
+python FFT_Processing_Cross.py   # unnormalized → Features_FFT/ (cross-dataset Fusion)
 cd ..
 
 # 2. Training & Leave-One-Subject-Out evaluation
@@ -123,7 +124,8 @@ The `Utility/` folder contains the remaining experiments: hyperparameter tuning 
 ├── docs/
 │   └── DOCUMENTATION.md           # Full technical documentation
 └── Utility/
-    ├── FFT_Processing.py          # Engineered features for WESAD (--no-normalize for Features_FFT/)
+    ├── FFT_Processing.py          # Engineered features for WESAD
+    ├── FFT_Processing_Cross.py    # Engineered features for WESAD without min–max (cross-dataset)
     ├── Ablation.py                # Ablation study per modality
     ├── Labeling.py                # Labels the Stress-Predict recordings
     ├── Extraction_Cross_Dataset.py  # Engineered features for Stress-Predict
