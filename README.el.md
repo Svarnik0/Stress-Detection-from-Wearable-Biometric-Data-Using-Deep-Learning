@@ -91,7 +91,6 @@ python download_datasets.py
 # 1. Engineered χαρακτηριστικά για το WESAD
 cd Utility
 python FFT_Processing.py                  # min–max κανονικοποίηση → Features_FFT_Normalized/ (LOSO)
-python FFT_Processing.py --no-normalize   # χωρίς κανονικοποίηση → Features_FFT/ (cross-dataset Fusion)
 cd ..
 
 # 2. Εκπαίδευση & αξιολόγηση Leave-One-Subject-Out
