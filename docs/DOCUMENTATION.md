@@ -203,7 +203,7 @@ The counts above add up to 36 because they include one constant placeholder feat
 
 The placeholder feature `EDA_phasic_dummy` is dropped when the Fusion scripts load the file, leaving 35 features.
 
-**`Features_FFT` (for the cross-dataset Fusion model).** `python FFT_Processing.py --no-normalize` runs the same steps **without step 5** and saves to `WESAD/Features_FFT/`. `Utility/Train/Train_Fusion.py` uses these files because the cross-dataset pipeline normalizes with z-scores computed from the WESAD training data instead (see §3.3 and §8).
+**`Features_FFT` (for the cross-dataset Fusion model).** `Utility/FFT_Processing_Cross.py` runs the same steps **without step 5** (no min–max normalization) and saves to `WESAD/Features_FFT/S{id}_fft_feat.npz`. `Utility/Train/Train_Fusion.py` uses these files because the cross-dataset pipeline normalizes with z-scores computed from the WESAD training data instead (see §3.3 and §8). This matches the Stress-Predict features from `Utility/Extraction_Cross_Dataset.py`, which are also computed without min–max normalization.
 
 For Stress-Predict, the same features are computed by `Utility/Extraction_Cross_Dataset.py` and saved as `Labeled_npz/Features_Engineered/S{id}_eng_feat.npz`.
 
@@ -323,7 +323,7 @@ All scripts use **relative paths**, so run each one from the folder it is in (`c
 | Step | Run from | Command | Main outputs |
 |---|---|---|---|
 | 0. Set up | project root | create a virtual environment, `pip install -r requirements.txt`, then `python download_datasets.py` | `wesad-…/versions/1/WESAD/`, `Stress-Predict-Dataset-main/` |
-| 1. Engineered features (WESAD) | `Utility/` | `python FFT_Processing.py`<br>`python FFT_Processing.py --no-normalize` | `WESAD/Features_FFT_Normalized/S{id}_fft_feat.npz` (LOSO)<br>`WESAD/Features_FFT/S{id}_fft_feat.npz` (cross-dataset Fusion) |
+| 1. Engineered features (WESAD) | `Utility/` | `python FFT_Processing.py`<br>`python FFT_Processing_Cross.py` | `WESAD/Features_FFT_Normalized/S{id}_fft_feat.npz` (LOSO)<br>`WESAD/Features_FFT/S{id}_fft_feat.npz` (cross-dataset Fusion) |
 | 2. LOSO training & evaluation | project root | `python FFT_CNN.py`<br>`python FFT_Transformer.py`<br>`python FFT_Fusion.py` | per-fold models in `models/E4/`, `transformer_models/E4/`, `models_hybrid/HybridCNN/`; metrics and plots |
 | 3. Hyperparameter tuning *(optional)* | `Utility/Finetunning/` | `python Finetune_CNN.py`<br>`python Finetune_transformer.py`<br>`python Finetune_Fusion.py` | best hyperparameters (printed) |
 | 4. Ablation study *(optional)* | `Utility/` | `python Ablation.py` | `models/ablation/{NO_X}_s{id}.h5`, metrics |
