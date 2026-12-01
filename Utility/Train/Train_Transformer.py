@@ -430,7 +430,6 @@ for os_name, signals in SMARTWATCH_OS.items():
 
         early_stopping = tf.keras.callbacks.EarlyStopping(
             monitor="val_loss",
-            #min_delta=0.01,
             patience=5,
             restore_best_weights=True
         )
@@ -440,10 +439,8 @@ for os_name, signals in SMARTWATCH_OS.items():
             X_train,
             y_train,
             validation_split=0.2,
-            #validation_data=(X_val, y_val),
             epochs=100,
             batch_size=64,
-            #class_weight={0: 1, 1: weight_balance},
             callbacks=[checkpoint, early_stopping]
         )
 
