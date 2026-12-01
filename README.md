@@ -159,18 +159,6 @@ If you use this code or build on this work, please cite the thesis:
 
 > N. Svarnas, *Biometric Analysis from Wearables for Detecting Stress, Fatigue & Mental Health Indicators with Deep Learning*, Undergraduate thesis, Department of Informatics, University of Western Macedonia, Kastoria, Greece, 2026. Supervisor: E. Karvounis.
 
-```bibtex
-@thesis{svarnas2026stress,
-  author      = {Svarnas, Nikolaos},
-  title       = {Biometric Analysis from Wearables for Detecting Stress, Fatigue \& Mental Health Indicators with Deep Learning},
-  type        = {Undergraduate thesis},
-  institution = {Department of Informatics, University of Western Macedonia},
-  address     = {Kastoria, Greece},
-  year        = {2026},
-  note        = {Supervisor: Evangelos Karvounis. Code: https://github.com/Svarnik0/Stress-Detection-from-Wearable-Biometric-Data-Using-Deep-Learning}
-}
-```
-
 Please also cite the datasets used:
 
 - P. Schmidt, A. Reiss, R. Duerichen, C. Marberger, K. Van Laerhoven. *Introducing WESAD, a Multimodal Dataset for Wearable Stress and Affect Detection.* Proceedings of the 20th ACM International Conference on Multimodal Interaction (ICMI), 2018. https://doi.org/10.1145/3242969.3242985
