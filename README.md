@@ -1,7 +1,5 @@
 # Stress Detection from Wearable Biometric Data Using Deep Learning
 
-**English** | [Ελληνικά](README.el.md)
-
 Deep learning pipeline for detecting **stress** (stress vs. non-stress) from wrist-worn wearable sensor signals — accelerometer (ACC), blood volume pulse (BVP), electrodermal activity (EDA) and skin temperature (TEMP) — with physiological interpretation of each prediction and indicators related to fatigue and mental well-being.
 
 The project compares three architectures — a **Baseline CNN**, a **Transformer** and a **Multimodal Fusion CNN** — under two strict evaluation protocols: **cross-subject** (Leave-One-Subject-Out on WESAD) and **cross-dataset** (trained on WESAD, tested on Stress-Predict). It also includes an ablation study per sensor modality and a small demo with explainability (SHAP) and retrieval of similar examples (RAG).
