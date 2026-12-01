@@ -430,7 +430,6 @@ checkpoint = tf.keras.callbacks.ModelCheckpoint(
 
 early_stopping = tf.keras.callbacks.EarlyStopping(
     monitor="val_loss",  # Quantity to be monitored.
-    #min_delta=0.001,
     patience=2  # Number of epochs with no improvement after which training will be stopped.
 )
 
