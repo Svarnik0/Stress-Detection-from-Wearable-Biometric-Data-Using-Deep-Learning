@@ -266,9 +266,6 @@ def build_fusion_model(num_signals, num_fft_bins, num_eng_features, num_output_c
     y = Dense(64, activation="relu", kernel_initializer=init)(y)
     y = Dropout(0.2975, seed=seed)(y)
 
-    #x = LayerNormalization()(x)
-    #y = LayerNormalization()(y)
-
     # ----- Fusion -----
     combined = concatenate([x, y])
     z = Dense(128, activation="relu", kernel_initializer=init)(combined)
