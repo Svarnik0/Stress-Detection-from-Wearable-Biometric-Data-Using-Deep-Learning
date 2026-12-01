@@ -1,4 +1,4 @@
-# Stress Detection from Wearable Biometric Data Using Deep Learning
+# Biometric Analysis from Wearables for Detecting Stress, Fatigue & Mental Health Indicators with Deep Learning
 
 Deep learning pipeline for detecting **stress** (stress vs. non-stress) from wrist-worn wearable sensor signals — accelerometer (ACC), blood volume pulse (BVP), electrodermal activity (EDA) and skin temperature (TEMP) — with physiological interpretation of each prediction and indicators related to fatigue and mental well-being.
 
@@ -155,11 +155,27 @@ models_hybrid/                     # HybridCNN/ (Fusion per fold), final model +
 
 ## Citation
 
-If you use this code, please cite the thesis and the original datasets:
+If you use this code or build on this work, please cite the thesis:
 
-- P. Schmidt, A. Reiss, R. Duerichen, C. Marberger, K. Van Laerhoven. *Introducing WESAD, a Multimodal Dataset for Wearable Stress and Affect Detection.* ICMI 2018.
-- T. Iqbal et al. *Stress Monitoring Using Wearable Sensors: A Pilot Study and Stress-Predict Dataset.* Sensors 22(21):8135, 2022. https://doi.org/10.3390/s22218135
-- T. Iqbal et al. *Photoplethysmography-Based Respiratory Rate Estimation Algorithm for Health Monitoring Applications.* J. Med. Biol. Eng. 42(2):242–252, 2022. https://doi.org/10.1007/s40846-022-00700-z
+> N. Svarnas, *Biometric Analysis from Wearables for Detecting Stress, Fatigue & Mental Health Indicators with Deep Learning*, Undergraduate thesis, Department of Informatics, University of Western Macedonia, Kastoria, Greece, 2026. Supervisor: E. Karvounis.
+
+```bibtex
+@thesis{svarnas2026stress,
+  author      = {Svarnas, Nikolaos},
+  title       = {Biometric Analysis from Wearables for Detecting Stress, Fatigue \& Mental Health Indicators with Deep Learning},
+  type        = {Undergraduate thesis},
+  institution = {Department of Informatics, University of Western Macedonia},
+  address     = {Kastoria, Greece},
+  year        = {2026},
+  note        = {Supervisor: Evangelos Karvounis. Code: https://github.com/Svarnik0/Stress-Detection-from-Wearable-Biometric-Data-Using-Deep-Learning}
+}
+```
+
+Please also cite the datasets used:
+
+- P. Schmidt, A. Reiss, R. Duerichen, C. Marberger, K. Van Laerhoven. *Introducing WESAD, a Multimodal Dataset for Wearable Stress and Affect Detection.* Proceedings of the 20th ACM International Conference on Multimodal Interaction (ICMI), 2018. https://doi.org/10.1145/3242969.3242985
+- T. Iqbal, A. J. Simpkin, D. Roshan, N. Glynn, J. Killilea, J. Walsh, G. Molloy, S. Ganly, H. Ryman, E. Coen, A. Elahi, W. Wijns, A. Shahzad. *Stress Monitoring Using Wearable Sensors: A Pilot Study and Stress-Predict Dataset.* Sensors 22(21):8135, 2022. https://doi.org/10.3390/s22218135
+- T. Iqbal, A. Elahi, S. Ganly, W. Wijns, A. Shahzad. *Photoplethysmography-Based Respiratory Rate Estimation Algorithm for Health Monitoring Applications.* Journal of Medical and Biological Engineering 42(2):242–252, 2022. https://doi.org/10.1007/s40846-022-00700-z
 
 The datasets keep their own licenses and terms of use (WESAD: academic, non-commercial use).
 
