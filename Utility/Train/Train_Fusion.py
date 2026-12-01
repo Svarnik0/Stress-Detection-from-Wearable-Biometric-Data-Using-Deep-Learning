@@ -350,7 +350,7 @@ X_train_fft = X_train_fft.reshape(-1, NUM_SIGNALS, NUM_FFT_BINS, 1)
 y_train_cat = tf.keras.utils.to_categorical(y_train, NUM_OUTPUT_CLASS)
 
 # ---- Class weights ----
-weight_balance = y_train.tolist().count(0) / y_train.tolist().count(1)
+#weight_balance = y_train.tolist().count(0) / y_train.tolist().count(1)
 
 # ---- Build model ----
 model = build_fusion_model(
